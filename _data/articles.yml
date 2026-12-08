@@ -2,8 +2,8 @@
   url: /riscv-calling-convention.html
   category: architecture
   label: 计算机体系结构
-  format: 图解与交互演示
-  description: 逐步查看一次嵌套调用的汇编、寄存器和栈帧，对比保留与省略 fp 时 x8 的用途。
+  format: 交互演示
+  description: 点选整数、浮点和向量寄存器查看保存责任，跟随调用和返回动画观察栈帧与 fp 的变化。
 - title: NVIDIA CUDA 软件栈与 GPU 内存管理
   url: /cuda-driver-stack.html
   category: architecture

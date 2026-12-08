@@ -1,149 +1,194 @@
----
-layout: default
-title: RISC-V 函数调用约定与栈帧
-description: 逐步演示 RV64 函数如何传参、保存返回地址和管理栈帧，并比较 x8 用作 fp 和普通 s0 的两种情况。
-article: true
-toc: true
-page_class: callabi-guide
-sections:
-  - { id: walkthrough, title: "逐步观察一次调用" }
-  - { id: registers, title: "寄存器与保存责任" }
-  - { id: frame-pointer, title: "什么时候 x8 才是 fp" }
-  - { id: compiler, title: "编译器如何实现调用" }
-  - { id: stack-arguments, title: "参数放不进寄存器时" }
----
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3ee">
+  <meta name="description" content="交互查看 RV64 整数、浮点和向量寄存器的 ABI 保存责任，跟随调用、返回和帧指针动画观察栈。">
+  <title>RISC-V 调用约定 · liu.log</title>
+  <link rel="stylesheet" href="assets/riscv-calling-convention.css">
+  <script src="assets/riscv-calling-convention.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#execution">跳到调用演示</a>
+  <header class="topbar">
+    <a class="back" href="./#library"><span aria-hidden="true">←</span> liu.log</a>
+    <nav aria-label="页面导航"><a href="#registers">寄存器</a><a href="#execution">调用</a><a href="#stack">栈</a></nav>
+  </header>
 
-<link rel="stylesheet" href="{{ '/assets/riscv-calling-convention.css' | relative_url }}">
-<script src="{{ '/assets/riscv-calling-convention.js' | relative_url }}" defer></script>
-
-<header class="guide-hero callabi-hero">
-  <p class="eyebrow">RV64 · ELF psABI · 整数调用约定</p>
-  <h1>RISC-V 函数调用约定与栈帧</h1>
-  <p>一次 <code>call</code> 改写返回地址。再调一个函数时，原来的返回地址和还要用的参数该放在哪？跟着 <code>outer(5)</code> 走一遍，再切换 <code>fp</code> 看同一个调用怎样使用不同的栈帧。</p>
-  <nav aria-label="快速跳转">
-    <a class="button-primary" href="#walkthrough">查看栈帧动画 <span aria-hidden="true">↓</span></a>
-    <a href="#frame-pointer">什么时候 x8 是 fp？</a>
-  </nav>
-</header>
-
-<h2 id="walkthrough">逐步观察一次调用</h2>
-<p><code>outer(5)</code> 先调用 <code>plus_one(10)</code> 得到 11，再加上原来的 <code>x</code> 得到 16。下方用一组手写 RV64 教学汇编展示两种符合 ABI 的实现。每步的寄存器和栈都显示所列指令执行后的状态。</p>
-
-<section class="callabi-player" data-callabi aria-labelledby="walkthrough">
-  <div class="callabi-toolbar" data-controls hidden>
-    <fieldset class="callabi-mode">
-      <legend>outer 的帧指针</legend>
-      <label><input type="radio" name="callabi-frame" value="with" checked><span>保留 fp</span></label>
-      <label><input type="radio" name="callabi-frame" value="without"><span>省略 fp</span></label>
-    </fieldset>
-    <div class="callabi-transport" role="group" aria-label="演示控制">
-      <button type="button" data-action="reset">重置</button>
-      <button type="button" data-action="previous">上一步</button>
-      <button type="button" data-action="play">播放</button>
-      <button type="button" data-action="next">下一步</button>
+  <main>
+    <div class="page-title">
+      <h1>RISC-V <span>调用约定</span></h1>
+      <p>跟着 <code>outer(5)</code> 看谁传参、谁保存、从哪里返回。</p>
     </div>
-  </div>
+    <noscript><p>寄存器面板和栈动画需要启用 JavaScript。</p></noscript>
 
-  <div class="callabi-stage" data-stage hidden>
-    <div class="callabi-progress">
-      <span data-counter aria-hidden="true"></span>
-      <input type="range" min="0" value="0" data-progress aria-label="调用演示进度">
-    </div>
-    <div class="callabi-explanation" role="status" aria-atomic="true">
-      <div><strong data-step-title></strong><span data-location></span></div>
-      <p data-step-text></p>
-    </div>
-  </div>
+    <div class="workbench" data-callabi hidden>
+      <section class="panel bank" id="registers" aria-labelledby="registers-title">
+        <header class="panel-head">
+          <h2 id="registers-title">寄存器</h2>
+          <span class="spec">RV64 psABI</span>
+        </header>
+        <div class="segments bank-tabs" role="group" aria-label="寄存器组">
+          <button type="button" data-bank="integer" aria-pressed="true">整数 <small>x</small></button>
+          <button type="button" data-bank="float" aria-pressed="false">浮点 <small>f</small></button>
+          <button type="button" data-bank="vector" aria-pressed="false">向量 <small>v</small></button>
+        </div>
+        <div class="bank-options">
+          <span data-bank-caption>32 个通用寄存器</span>
+          <label data-float-mode hidden>ABI
+            <select aria-label="浮点 ABI" data-float-abi>
+              <option value="LP64D">LP64D</option><option value="LP64F">LP64F</option><option value="LP64">LP64</option>
+            </select>
+          </label>
+          <label data-vector-mode hidden>约定
+            <select aria-label="向量调用约定" data-vector-abi>
+              <option value="standard">标准</option><option value="variant">传参变体</option>
+            </select>
+          </label>
+        </div>
+        <div class="register-detail" aria-live="polite">
+          <div><strong data-register-title></strong><span class="badge" data-register-role></span></div>
+          <p data-register-detail></p>
+        </div>
+        <div class="register-grid" data-register-grid></div>
+        <div class="register-key">
+          <span><i class="caller-dot"></i><b>Caller</b> 跨调用还要用，调用者先保留</span>
+          <span><i class="callee-dot"></i><b>Callee</b> 被调用者改过就恢复</span>
+        </div>
+      </section>
 
-  <div class="callabi-panels">
-    <div class="callabi-code-panels">
-      <div class="callabi-source">
-        <h3>C 源码</h3>
-        <pre><code><span>typedef unsigned long word;</span>
+      <section class="panel execution" id="execution" aria-labelledby="execution-title">
+        <header class="panel-head">
+          <h2 id="execution-title">一次嵌套调用</h2>
+          <fieldset class="segments fp-mode">
+            <legend class="sr-only">outer 的帧指针</legend>
+            <label><input type="radio" name="callabi-frame" value="with" checked><span>保留 fp</span></label>
+            <label><input type="radio" name="callabi-frame" value="without"><span>省略 fp</span></label>
+          </fieldset>
+        </header>
+
+        <div class="flow" aria-label="函数之间的控制流">
+          <div class="flow-nodes">
+            <div class="function-node" data-function="upper">
+              <span class="function-role" data-role-for="upper"></span>
+              <strong>上层函数</strong>
+              <small data-node-value="upper"></small>
+            </div>
+            <div class="flow-edge" data-edge="0" aria-hidden="true"><span></span></div>
+            <div class="function-node" data-function="outer">
+              <span class="function-role" data-role-for="outer"></span>
+              <strong>outer</strong>
+              <small data-node-value="outer"></small>
+            </div>
+            <div class="flow-edge" data-edge="1" aria-hidden="true"><span></span></div>
+            <div class="function-node" data-function="leaf">
+              <span class="function-role" data-role-for="leaf"></span>
+              <strong>plus_one</strong>
+              <small data-node-value="leaf"></small>
+            </div>
+          </div>
+          <div class="operation" role="status" aria-atomic="true">
+            <p class="actor"><span data-actor></span><span data-actor-role></span></p>
+            <h3 data-step-title></h3>
+            <p class="operation-note" data-step-text></p>
+            <div class="transfer" data-transfer></div>
+          </div>
+        </div>
+
+        <div class="transport">
+          <div class="timeline">
+            <span data-counter aria-hidden="true"></span>
+            <input type="range" data-progress min="0" value="0" aria-label="调用演示进度">
+          </div>
+          <div class="play-buttons" role="group" aria-label="播放控制">
+            <button type="button" data-action="reset" aria-label="重置演示" title="重置演示">↺</button>
+            <button type="button" data-action="previous">← 上一步</button>
+            <button type="button" class="play" data-action="play">播放</button>
+            <button type="button" data-action="next">下一步 →</button>
+          </div>
+        </div>
+
+        <div class="code-panes">
+          <div class="code-pane">
+            <h3>C 示例</h3>
+            <pre><code><span>typedef unsigned long word;</span>
 <span data-line="leaf-entry">word plus_one(word y) {</span>
-<span data-line="leaf-body">    return y + 1;</span>
+<span data-line="leaf-body">  return y + 1;</span>
 <span>}</span>
 <span data-line="outer-entry">word outer(word x) {</span>
-<span data-line="outer-body">    return plus_one(2 * x) + x;</span>
+<span data-line="outer-body">  return plus_one(2 * x) + x;</span>
 <span>}</span></code></pre>
-      </div>
-      <div class="callabi-instructions" data-instructions hidden>
-        <h3>本步执行的汇编</h3>
-        <pre><code data-assembly></code></pre>
-      </div>
-    </div>
-
-    <div class="callabi-state" data-state hidden>
-      <div class="callabi-stack">
-        <h3>栈内存 <small>每格 8 B · 地址向下递减</small></h3>
-        <div class="callabi-map">
-          <div class="callabi-slot callabi-boundary">
-            <code>0x1000</code><span>outer 的入口 sp</span>
           </div>
-          <div data-slots></div>
-          <span class="callabi-pointer callabi-pointer--sp" data-sp aria-hidden="true">← sp</span>
-          <span class="callabi-pointer callabi-pointer--fp" data-fp aria-hidden="true" hidden>← fp</span>
+          <div class="code-pane">
+            <h3>本步汇编</h3>
+            <pre><code data-assembly></code></pre>
+          </div>
         </div>
-        <p class="callabi-stack-caption" data-stack-caption></p>
-      </div>
+        <details class="listing">
+          <summary>完整教学汇编 <small>outer 与 plus_one</small></summary>
+          <pre><code data-full-assembly></code></pre>
+          <dl class="instruction-key">
+            <div><dt><code>addi / sd / ld</code></dt><dd>编译器安排栈帧和保存槽</dd></div>
+            <div><dt><code>call → auipc + jalr</code></dt><dd>汇编器展开，链接器可缩成 <code>jal</code></dd></div>
+            <div><dt><code>ret → jalr x0, 0(ra)</code></dt><dd>CPU 跳回 <code>ra</code>，退出序列恢复 <code>sp</code></dd></div>
+          </dl>
+        </details>
+      </section>
 
-      <div class="callabi-registers">
-        <h3>寄存器</h3>
-        <dl>
-          <div><dt><code>a0</code></dt><dd><code data-register="a0"></code></dd></div>
-          <div><dt><code>ra</code></dt><dd><code data-register="ra"></code></dd></div>
-          <div><dt><code>sp</code></dt><dd><code data-register="sp"></code></dd></div>
-          <div><dt><code>x8</code> <small data-x8-role></small></dt><dd><code data-register="x8"></code></dd></div>
-          <div><dt><code>s1</code></dt><dd><code data-register="s1"></code></dd></div>
-        </dl>
-      </div>
+      <section class="panel memory" id="stack" aria-labelledby="stack-title">
+        <header class="panel-head">
+          <h2 id="stack-title">栈内存</h2>
+          <span class="spec memory-spec">每格 8 B</span>
+          <div class="memory-steps" role="group" aria-label="栈动画步进">
+            <button type="button" data-memory-step="previous" aria-label="栈动画上一步">←</button>
+            <span class="spec" data-memory-counter></span>
+            <button type="button" data-memory-step="next" aria-label="栈动画下一步">→</button>
+          </div>
+        </header>
+        <div class="memory-body">
+          <div class="stack-label"><span>高地址 <small>· 每格 8 B</small></span><span>↓ 向低地址增长</span></div>
+          <div class="memory-map">
+            <div class="stack-row stack-boundary">
+              <code>0x1000</code><div class="slot"><span>outer 入口</span><code>CFA</code></div>
+            </div>
+            <div data-slots></div>
+            <span class="stack-pointer sp-marker" data-sp aria-hidden="true">← sp</span>
+            <span class="stack-pointer fp-marker" data-fp aria-hidden="true" hidden>← fp</span>
+          </div>
+          <div class="frame-status">
+            <strong data-stack-caption></strong>
+            <span data-stack-event></span>
+          </div>
+        </div>
+        <div class="snapshot">
+          <h3>本步寄存器值</h3>
+          <dl>
+            <div><dt><code>a0</code></dt><dd><code data-register="a0"></code></dd></div>
+            <div><dt><code>ra</code></dt><dd><code data-register="ra"></code></dd></div>
+            <div><dt><code>sp</code></dt><dd><code data-register="sp"></code></dd></div>
+            <div><dt><code>x8</code> <small data-x8-role></small></dt><dd><code data-register="x8"></code></dd></div>
+            <div><dt><code>s1</code></dt><dd><code data-register="s1"></code></dd></div>
+          </dl>
+        </div>
+        <details class="stack-args">
+          <summary>第 9 个整数参数放哪？</summary>
+          <div>
+            <p><code>arg1–arg8 → a0–a7</code></p>
+            <p><code>arg9 → 0(sp)</code> <small>callee 刚进入时</small></p>
+            <p><code>arg9 → 32(sp)</code> <small>callee 分配 32 B 后</small></p>
+            <small>以九个 RV64 单寄存器整数参数为例。</small>
+          </div>
+        </details>
+      </section>
     </div>
-  </div>
+  </main>
 
-  <details class="callabi-listing" data-listing hidden>
-    <summary>查看 outer 和 plus_one 的完整汇编</summary>
-    <pre><code data-full-assembly></code></pre>
-  </details>
-</section>
-
-<h2 id="registers">寄存器与保存责任</h2>
-<p>caller 是发起这一次调用的函数，callee 是这一次被调的函数。<code>outer</code> 对上层是 callee，需要还原它改动过的 <code>s</code> 寄存器。它对 <code>plus_one</code> 是 caller，应当在调用前安排好之后还要用的值。</p>
-
-<table class="callabi-register-table">
-  <thead><tr><th scope="col">寄存器</th><th scope="col">ABI 用途</th><th scope="col">跨调用的规则</th></tr></thead>
-  <tbody>
-    <tr><th scope="row"><code>ra</code> · x1</th><td>普通调用的返回地址。</td><td>调用可改写。若当前函数还要用自己收到的返回地址，须在下一次调用前保留它。叶函数常直接用 <code>ra</code> 返回。</td></tr>
-    <tr><th scope="row"><code>sp</code> · x2</th><td>当前栈指针。整数 ABI 的栈向低地址生长。</td><td>标准 RV64 ABI 要求执行过程中保持 16 字节对齐，返回时还原到入口值。</td></tr>
-    <tr><th scope="row"><code>gp</code> · x3</th><td>全局指针，可供链接器生成 <code>offset(gp)</code> 形式的符号访问。</td><td>标准 ABI 下保留专用。普通函数和寄存器分配器都不把它当临时寄存器。</td></tr>
-    <tr><th scope="row"><code>tp</code> · x4</th><td>线程指针，常用于访问线程局部存储（TLS）。</td><td>标准 ABI 下保留专用，普通函数保持其值。</td></tr>
-    <tr><th scope="row"><code>s0/fp</code> · x8</th><td>可选帧指针，也可用作普通的被调用者保存寄存器。</td><td>只要改写了 x8，callee 返回前都需要恢复它的入口值。</td></tr>
-    <tr><th scope="row"><code>s1–s11</code></th><td>适合保存跨调用仍然活跃的值。</td><td>callee 负责恢复自己改写的寄存器。</td></tr>
-    <tr><th scope="row"><code>a0–a7</code></th><td>整数参数。<code>a0</code> 和 <code>a1</code> 也用于寄存器返回值。</td><td>caller 若还需要旧值，要在调用前自行安排保存。</td></tr>
-    <tr><th scope="row"><code>t0–t6</code></th><td>临时计算。</td><td>caller 仅在调用后仍需要某个临时值时才保存它。</td></tr>
-  </tbody>
-</table>
-
-<p>启用 <code>gp</code> 相对松弛时，启动代码通常把 <code>__global_pointer$</code> 的地址写入 <code>gp</code>，链接器可把可达的符号访问缩成一条基于 <code>gp</code> 的指令。平台 ABI 若给 x3 另行分配用途，需要文档化约定，并关闭这类松弛。 <a href="https://docs.riscv.org/reference/abi/v1.0/riscv-elf-linker-relaxation.html">psABI §9.1.1.4 · Global-Pointer Relaxation</a></p>
-<p>这里聚焦整数路径。硬浮点 ABI 有独立的浮点参数寄存器和保存规则。 <a href="https://docs.riscv.org/reference/abi/v1.0/riscv-cc-register-convention.html">psABI · 寄存器约定</a> · <a href="https://docs.riscv.org/reference/abi/v1.0/riscv-cc-procedure-calling-convention.html">psABI · 过程调用约定</a></p>
-
-<h2 id="frame-pointer">什么时候 x8 才是 fp</h2>
-<p><code>fp</code> 与 <code>s0</code> 都是 x8 的汇编别名。判断某次函数调用里 x8 的角色，要看函数入口如何设置它、后续如何使用它，以及平台采用的回溯约定。</p>
-<ul>
-  <li><strong>建立帧记录时</strong>，本例的 <code>addi s0, sp, 32</code> 把 x8 设为 <code>outer</code> 入口的 <code>sp</code>，也就是该帧的 CFA（Canonical Frame Address）。按 RV64 帧链约定，<code>fp-8</code> 保存进入 <code>outer</code> 时的 <code>ra</code>，<code>fp-16</code> 保存上一帧指针对应的旧 x8。</li>
-  <li><strong>省略帧指针时</strong>，本例用 <code>mv s0, a0</code> 把 5 留在 x8，栈槽用 <code>sp</code> 加偏移访问。此时函数仍有 16 字节栈帧，<code>fp-8</code> 和 <code>fp-16</code> 的帧链含义也随之消失。函数还原旧 x8 的义务照旧。</li>
-  <li><strong>叶函数可以直接复用入口状态</strong>。本例的 <code>plus_one</code> 两种模式下都没有自己的栈帧。保留模式中它读到的 x8 仍指向 <code>outer</code> 的 CFA。</li>
-</ul>
-<p>平台可以选择是否维护帧链。调试器在有 DWARF CFI（调用帧信息）时，可以按当前指令地址查规则，用 <code>sp</code> 等状态计算 CFA，并找到上一层的返回地址。例如本例省略帧指针后的稳定阶段，<code>outer</code> 的 CFA 仍可写为 <code>sp + 16</code>。GCC 的 <code>-fno-omit-frame-pointer</code> 也可能受目标平台的叶函数策略影响。 <a href="https://docs.riscv.org/reference/abi/v1.0/riscv-cc-register-convention.html">psABI · 帧指针约定</a> · <a href="https://dwarfstd.org/doc/DWARF5.pdf">DWARF 5 · §6.4</a> · <a href="https://gcc.gnu.org/onlinedocs/gcc/Optimize-Options.html#index-fomit-frame-pointer">GCC · 帧指针选项</a></p>
-
-<h2 id="compiler">编译器如何实现调用</h2>
-<ol>
-  <li><strong>按 ABI 放置参数和结果。</strong> 上层把 5 放进 <code>a0</code>。<code>outer</code> 调用 <code>plus_one</code> 时，<code>a0</code> 先是参数 10，返回后变成结果 11。<code>outer</code> 最后把 16 留在 <code>a0</code> 给上层读取。</li>
-  <li><strong>分配跨调用活跃的值。</strong> <code>x</code> 在 <code>plus_one</code> 返回后还要加一次。这里让它占用 <code>s1</code> 或 <code>s0</code>，所以 <code>outer</code> 先把对应寄存器的旧值存到栈里。编译器也可以把 <code>x</code> 溢出到栈槽，之后再加载。</li>
-  <li><strong>生成入口和退出序列。</strong> 入口用 <code>addi sp, sp, -N</code> 分配栈空间，再用 <code>sd</code> 保存 <code>ra</code> 和用到的被调用者保存寄存器。退出时用 <code>ld</code> 恢复，再把 <code>sp</code> 加回去。退栈归还了空间，原来的字节可能还留在内存中。</li>
-  <li><strong>生成跳转。</strong> 汇编器可把 <code>call symbol</code> 展开为 <code>auipc</code> 加 <code>jalr</code>，条件允许时链接器可以缩成一条 <code>jal</code>。调用序列把续执行地址写入 <code>ra</code>。<code>ret</code> 对应 <code>jalr x0, 0(ra)</code>，跳回去时丢弃这次跳转的链接地址。保存 <code>ra</code> 的 <code>sd</code> 和调整 <code>sp</code> 的 <code>addi</code> 都来自显式指令。</li>
-</ol>
-<p>真实输出取决于目标 ABI、优化级别和寄存器分配。内联可能消除对 <code>plus_one</code> 的调用，尾调用可在归还当前帧后跳到目标并沿用上层返回地址。本例还要计算 <code>+ x</code>，在保留这次独立调用的实现里，控制流需要先回到 <code>outer</code>。 <a href="https://docs.riscv.org/reference/abi/v1.0/riscv-elf-linker-relaxation.html">psABI §9.1.1.1 · Function Call Relaxation</a> · <a href="https://gcc.gnu.org/onlinedocs/gcc/Optimize-Options.html">GCC · 优化选项</a></p>
-
-<h2 id="stack-arguments">参数放不进寄存器时</h2>
-<p>以九个 <code>unsigned long</code> 参数为例，前八个分别进入 <code>a0</code> 到 <code>a7</code>，第九个由 caller 放到调用时的 <code>0(sp)</code>。callee 入口看到的是同一个 <code>sp</code>。若先把 <code>sp</code> 下移 32 字节，第九个参数就位于新的 <code>32(sp)</code>。如果按前面的帧记录约定建立了 <code>fp</code>，同一个参数也可以从 <code>0(fp)</code> 读取。</p>
-<p>这个偏移以调用边界为准。标准 RV64 ABI 没有可供普通函数使用的 red zone，函数不能依赖当前 <code>sp</code> 以下数据保持原样。结构体、较宽整数和可变参数有额外的传递规则。 <a href="https://docs.riscv.org/reference/abi/v1.0/riscv-cc-procedure-calling-convention.html">psABI · 整数调用约定</a></p>
+  <footer>
+    <p>寄存器面板覆盖 RV64 的整数、浮点、向量寄存器与调用相关状态。演示使用整数约定与手写汇编。</p>
+    <div><a href="https://docs.riscv.org/reference/abi/v1.0/riscv-cc-register-convention.html">寄存器规范 ↗</a>
+      <a href="https://docs.riscv.org/reference/abi/v1.0/riscv-cc-procedure-calling-convention.html">调用约定 ↗</a>
+      <a href="https://riscv-non-isa.github.io/riscv-elf-psabi-doc/">向量约定与 ELF psABI ↗</a></div>
+  </footer>
+</body>
+</html>
