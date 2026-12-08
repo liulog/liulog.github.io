@@ -1,3 +1,9 @@
+- title: RISC-V 函数调用约定与栈帧
+  url: /riscv-calling-convention.html
+  category: architecture
+  label: 计算机体系结构
+  format: 图解与交互演示
+  description: 逐步查看一次嵌套调用的汇编、寄存器和栈帧，对比保留与省略 fp 时 x8 的用途。
 - title: NVIDIA CUDA 软件栈与 GPU 内存管理
   url: /cuda-driver-stack.html
   category: architecture

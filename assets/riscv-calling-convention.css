@@ -1,0 +1,219 @@
+.callabi-guide {
+  width: 100%;
+  min-width: 0;
+  --callabi-border: #cddbd1;
+  --callabi-green: #205b46;
+  --callabi-ink: #20382e;
+  --callabi-muted: #4d655a;
+  --callabi-paper: #f4f8f3;
+}
+
+.callabi-hero {
+  background: radial-gradient(circle at 95% 0%, #d5e7dc, transparent 55%), #edf4eb;
+}
+
+.callabi-hero .eyebrow {
+  margin-bottom: .65rem;
+  color: var(--callabi-green);
+  font: 500 .75rem/1.5 var(--font-mono);
+}
+
+.callabi-hero > p { max-width: 43rem; }
+.callabi-hero nav { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; font-size: .86rem; }
+.callabi-hero nav .button-primary { gap: .85rem; }
+.callabi-guide #walkthrough { margin-top: 2.15rem; }
+
+.callabi-player {
+  container-type: inline-size;
+  overflow: hidden;
+  margin-bottom: 1.5rem;
+  border: 1px solid var(--callabi-border);
+  border-radius: 12px;
+  background: var(--callabi-paper);
+  color: var(--callabi-ink);
+}
+
+.callabi-toolbar, .callabi-stage { border-bottom: 1px solid var(--callabi-border); }
+.callabi-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: .8rem 1.2rem;
+  padding: .85rem 1rem;
+  background: #fffefa;
+}
+
+.callabi-mode { display: flex; min-width: 0; gap: .25rem; padding: 0; border: 0; }
+.callabi-mode legend { margin-bottom: .25rem; color: var(--callabi-muted); font-size: .74rem; }
+.callabi-mode label { position: relative; }
+.callabi-mode input { position: absolute; opacity: 0; }
+.callabi-mode label span, .callabi-transport button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.55rem;
+  padding: .35rem .7rem;
+  border: 1px solid var(--callabi-border);
+  border-radius: 5px;
+  background: white;
+  color: var(--callabi-green);
+  font: inherit;
+  font-size: .82rem;
+  cursor: pointer;
+}
+
+.callabi-mode input:checked + span, .callabi-transport [data-action="play"] {
+  border-color: var(--callabi-green);
+  background: var(--callabi-green);
+  color: white;
+}
+
+.callabi-mode input:focus-visible + span { outline: 3px solid #288362; outline-offset: 3px; }
+.callabi-transport { display: flex; flex-wrap: wrap; gap: .3rem; }
+.callabi-transport button:not([aria-disabled="true"]):hover { box-shadow: inset 0 0 0 1px #6e9981; }
+.callabi-transport button[aria-disabled="true"] { color: #6a766e; background: #edf1ec; cursor: default; }
+
+.callabi-stage { padding: .72rem 1rem .85rem; }
+.callabi-progress { display: flex; align-items: center; gap: .8rem; margin-bottom: .5rem; }
+.callabi-progress span { flex: 0 0 4.25rem; color: var(--callabi-green); font: 600 .79rem/1.5 var(--font-mono); }
+.callabi-progress input { flex: 1; min-width: 0; min-height: 1.4rem; accent-color: var(--callabi-green); cursor: pointer; }
+.callabi-explanation > div { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .65rem; }
+.callabi-explanation strong { font-size: 1rem; }
+.callabi-explanation span {
+  padding: .12rem .45rem;
+  border: 1px solid #b9cdc0;
+  border-radius: 4px;
+  color: var(--callabi-green);
+  font: 500 .7rem/1.55 var(--font-mono);
+}
+.callabi-explanation p { margin: .28rem 0 0; color: var(--callabi-muted); font-size: .85rem; line-height: 1.65; }
+
+.callabi-panels { display: grid; gap: .85rem; padding: 1rem; }
+.callabi-code-panels, .callabi-state { min-width: 0; display: grid; align-content: start; gap: .75rem; }
+.callabi-source, .callabi-instructions, .callabi-stack, .callabi-registers {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--callabi-border);
+  border-radius: 7px;
+  background: #fffefa;
+}
+.callabi-player h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .2rem .6rem;
+  margin: 0;
+  padding: .55rem .7rem;
+  border-bottom: 1px solid var(--callabi-border);
+  color: var(--callabi-ink);
+  font: 600 .85rem/1.5 var(--font-sans);
+}
+.callabi-player h3 small { color: var(--callabi-muted); font-size: .68rem; font-weight: 400; }
+.callabi-player pre {
+  margin: 0;
+  padding: .56rem .65rem;
+  border: 0;
+  border-radius: 0;
+  background: #1b342b;
+  color: #f0f7ef;
+  line-height: 1.65;
+}
+.callabi-player pre code { font-size: clamp(.73rem, 2.85cqi, .85rem); }
+.callabi-source code span { display: inline-block; min-width: 100%; padding-inline: .35rem; border-left: 2px solid transparent; }
+.callabi-source code .is-current { border-color: #e4bd72; background: #3b5444; color: #fff2cf; }
+.callabi-instructions pre { min-height: 7rem; }
+.callabi-instructions pre code { color: #ffedbd; }
+
+.callabi-map { --slot-height: 2.65rem; position: relative; margin: .5rem .45rem .25rem .65rem; padding-right: 3.3rem; }
+.callabi-slot {
+  display: grid;
+  grid-template-columns: 3.6rem minmax(0, 1fr);
+  align-items: center;
+  height: var(--slot-height);
+  color: var(--callabi-muted);
+  font-size: .72rem;
+}
+.callabi-player :is(.callabi-slot, .callabi-registers) code { padding: 0; background: transparent; color: inherit; font-size: .75rem; }
+.callabi-slot-content, .callabi-boundary > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  gap: 0 .7rem;
+  min-height: calc(var(--slot-height) - .22rem);
+  padding: .15rem .42rem;
+  border: 1px dashed #d3ded6;
+  border-radius: 4px;
+  background: #fafbf8;
+  line-height: 1.35;
+  transition: background .25s ease, border-color .25s ease;
+}
+.callabi-boundary > span { border-style: solid; background: #f0f3ed; }
+.callabi-slot.is-allocated .callabi-slot-content { border-style: solid; border-color: #a8c6b5; background: #ecf5ed; }
+.callabi-slot.is-written .callabi-slot-content { border-color: #9bbba8; background: #dbece0; color: #214d3a; }
+.callabi-slot.is-released .callabi-slot-content { color: #596960; background: #f1f3ef; }
+.callabi-slot-content code { white-space: nowrap; }
+.callabi-pointer {
+  position: absolute;
+  z-index: 1;
+  top: calc((var(--position, 0) + .5) * var(--slot-height));
+  right: 0;
+  width: 3rem;
+  padding: .12rem .25rem;
+  transform: translateY(-50%);
+  border-radius: 4px;
+  background: var(--callabi-green);
+  color: #fff;
+  font: 600 .72rem/1.45 var(--font-mono);
+  white-space: nowrap;
+  transition: top .34s cubic-bezier(.2,.7,.3,1);
+}
+.callabi-pointer--fp { background: #64517f; }
+.callabi-stack-caption { margin: .45rem .7rem .62rem; color: var(--callabi-muted); font-size: .72rem; }
+
+.callabi-registers dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem; margin: .45rem; }
+.callabi-registers dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 .35rem;
+  min-width: 0;
+  padding: .23rem .36rem;
+  border: 1px solid #e0e8e1;
+  border-radius: 4px;
+  background: #f6f8f3;
+  line-height: 1.45;
+  transition: background .25s ease, border-color .25s ease;
+}
+.callabi-registers dl > div.is-changed { border-color: #cfb57c; background: #fff3d6; }
+.callabi-registers dt { color: var(--callabi-muted); font-size: .7rem; }
+.callabi-registers dd { margin: 0; font-size: .75rem; }
+.callabi-registers dt small { color: #64517f; font-size: .67rem; }
+
+.callabi-listing { border-top: 1px solid var(--callabi-border); background: #fffefa; }
+.callabi-listing summary { padding: .65rem 1rem; color: var(--callabi-green); font-size: .8rem; cursor: pointer; }
+.callabi-guide .callabi-register-table th, .callabi-guide .callabi-register-table td { min-width: 0; }
+.callabi-register-table th:first-child { white-space: nowrap; }
+
+@container (min-width: 680px) {
+  .callabi-player.is-ready .callabi-panels { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+  .callabi-explanation { min-height: 3.65rem; }
+}
+
+@container (max-width: 679px) {
+  .callabi-explanation { min-height: 4.9rem; }
+  .callabi-code-panels, .callabi-state { display: contents; }
+  .callabi-source { order: 4; }
+  .callabi-stack { order: 1; }
+  .callabi-instructions { order: 2; }
+  .callabi-registers { order: 3; }
+  .callabi-instructions pre { min-height: 0; }
+}
+
+@container (max-width: 360px) {
+  .callabi-toolbar, .callabi-stage, .callabi-panels { padding-inline: .65rem; }
+  .callabi-toolbar { gap: .65rem; }
+  .callabi-transport button { padding-inline: .58rem; }
+}
